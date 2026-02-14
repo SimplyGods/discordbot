@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Guild {
+  id                 String        @id
+  name               String
+  icon               String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  ticketCategoryId   String?
+  logChannelId       String?
+  welcomeMessage     String?
+  tickets            Ticket[]
+  staffRoles         StaffRole[]
+  logs               Log[]
+}
+
+model User {
+  id          String      @id
+  username    String
+  avatar      String?
+  createdAt   DateTime    @default(now())
+  tickets     Ticket[]    @relation("TicketOwner")
+  handledLogs Log[]       @relation("HandledBy")
+}
+
+model Ticket {
+  id             String         @id @default(cuid())
+  guildId        String
+  channelId      String         @unique
+  ownerId        String
+  status         TicketStatus   @default(OPEN)
+  topic          String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  closedAt       DateTime?
+  reopenedAt     DateTime?
+  guild          Guild          @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  owner          User           @relation("TicketOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  transcript     Transcript?
+  logs           Log[]
+}
+
+model Transcript {
+  id         String   @id @default(cuid())
+  ticketId   String   @unique
+  htmlPath   String
+  pdfPath    String?
+  createdAt  DateTime @default(now())
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+model StaffRole {
+  id        String   @id @default(cuid())
+  guildId   String
+  roleId    String
+  createdAt DateTime @default(now())
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, roleId])
+}
+
+model Log {
+  id          String    @id @default(cuid())
+  guildId     String
+  ticketId    String?
+  actorId     String
+  action      String
+  payload     Json
+  createdAt   DateTime  @default(now())
+  guild       Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  ticket      Ticket?   @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  handledBy   User      @relation("HandledBy", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([guildId, createdAt])
+}
+
+enum TicketStatus {
+  OPEN
+  CLOSED
+  DELETED
+}
